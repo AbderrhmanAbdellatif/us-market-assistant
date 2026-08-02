@@ -135,6 +135,11 @@ def update_api_keys(replacements: dict[str, str], env_path: Path = ENV_PATH) -> 
         return 0
     if set(updates) - allowed:
         raise ValueError("Unknown API key field")
+    if not env_path.exists():
+        raise ValueError(
+            "No .env file is present. On Streamlit Community Cloud, set API keys in the app's "
+            "Secrets panel instead; the container filesystem is ephemeral and .env is not deployed."
+        )
     lines = env_path.read_text(encoding="utf-8").splitlines()
     found: set[str] = set()
     output: list[str] = []
@@ -194,16 +199,19 @@ def scheduler_status() -> SchedulerStatus:
 
 def reinstall_scheduler() -> tuple[bool, str]:
     script = PROJECT_ROOT / "scripts" / "install_scheduler.ps1"
-    completed = subprocess.run(
-        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)],
-        cwd=PROJECT_ROOT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        capture_output=True,
-        timeout=30,
-        check=False,
-    )
+    try:
+        completed = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)],
+            cwd=PROJECT_ROOT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, f"Task Scheduler is only available on Windows: {exc}"[:1000]
     detail = (completed.stdout + "\n" + completed.stderr).strip()[-1000:]
     return completed.returncode == 0, detail
 

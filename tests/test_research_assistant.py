@@ -7,7 +7,12 @@ from pathlib import Path
 from streamlit.testing.v1 import AppTest
 
 from dashboard.settings import DEFAULT_WATCHLISTS
-from research_assistant.model import SECTION_NAMES, format_research_markdown, validate_research_output
+from research_assistant.model import (
+    SECTION_NAMES,
+    format_research_markdown,
+    normalize_research_output,
+    validate_research_output,
+)
 from research_assistant.news import aggregate_news
 from research_assistant.parser import parse_research_query
 from research_assistant.service import meaningful_packet_hash
@@ -114,6 +119,15 @@ class ResearchStoreTests(unittest.TestCase):
 
 
 class ModelGuardrailTests(unittest.TestCase):
+    def test_unsupported_factual_statement_is_discarded(self) -> None:
+        packet = {"data_quality": {"overall_score": 58}, "sources": []}
+        output = model_output()
+        output["sections"]["breaking_news"] = [
+            {"type": "Verified Data", "text": "No breaking news exists.", "source_ids": []}
+        ]
+        normalized = normalize_research_output(output, packet)
+        self.assertEqual(normalized["sections"]["breaking_news"], [])
+
     def test_confidence_cannot_exceed_reliability(self) -> None:
         packet = {"data_quality": {"overall_score": 58}, "sources": []}
         output = model_output()

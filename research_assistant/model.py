@@ -100,6 +100,36 @@ def _all_statements(output: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
+def normalize_research_output(output: dict[str, Any], packet: dict[str, Any]) -> dict[str, Any]:
+    """Remove unsupported claims; normalization may never add supporting evidence."""
+    available_sources = {row["source_id"] for row in packet.get("sources") or []}
+    unavailable_fields = ("dealer gamma", "gamma flip", "dealer positioning", "dark pool")
+
+    def normalize_rows(values: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        normalized: list[dict[str, Any]] = []
+        for row in values or []:
+            source_ids = [source_id for source_id in row.get("source_ids") or [] if source_id in available_sources]
+            if row.get("type") in {"Verified Data", "Public Reporting"} and not source_ids:
+                continue
+            text = str(row.get("text") or "")
+            lowered = text.lower()
+            unavailable = next((field for field in unavailable_fields if field in lowered and "unavailable" not in lowered), None)
+            if unavailable:
+                row = {"type": "Analysis", "text": f"{unavailable.title()}: Data unavailable.", "source_ids": []}
+            else:
+                row = {**row, "source_ids": source_ids}
+            normalized.append(row)
+        return normalized
+
+    for key in ("supporting_evidence", "contradicting_evidence", "invalidation_conditions", "weakest_assumptions", "alternative_scenario"):
+        output[key] = normalize_rows(output.get(key) or [])
+    for key in SECTION_NAMES:
+        output["sections"][key] = normalize_rows(output["sections"].get(key) or [])
+    if output.get("suggested_action") == "No actionable edge." and "No actionable edge." not in output.get("direct_answer", ""):
+        output["direct_answer"] = "No actionable edge. " + str(output.get("direct_answer") or "").strip()
+    return output
+
+
 def validate_research_output(output: dict[str, Any], packet: dict[str, Any], threshold: int) -> list[str]:
     errors = [error.message for error in Draft202012Validator(RESEARCH_OUTPUT_SCHEMA).iter_errors(output)]
     reliability = int(packet["data_quality"]["overall_score"])
@@ -139,12 +169,6 @@ def validate_research_output(output: dict[str, Any], packet: dict[str, Any], thr
             errors.append("The Red Team review does not support an actionable recommendation.")
     if action == "No actionable edge." and "No actionable edge." not in output.get("direct_answer", ""):
         errors.append('The direct answer must contain exactly "No actionable edge." when no action clears the gates.')
-    text = json.dumps(output, ensure_ascii=True).lower()
-    unavailable_fields = ("dealer gamma", "gamma flip", "dealer positioning", "dark pool")
-    for field in unavailable_fields:
-        position = text.find(field)
-        if position >= 0 and "unavailable" not in text[position:position + 160]:
-            errors.append(f"The unavailable field {field} must be explicitly described as unavailable.")
     return errors
 
 
@@ -255,7 +279,7 @@ def call_research_model(
                 },
                 store=False,
             )
-            output = json.loads(response.output_text)
+            output = normalize_research_output(json.loads(response.output_text), packet)
             errors = validate_research_output(output, packet, threshold)
             if errors:
                 last_error = "; ".join(errors)
