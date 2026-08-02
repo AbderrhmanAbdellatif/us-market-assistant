@@ -4,13 +4,7 @@
 !.env.example
 logs/
 reports/
-state/cache/
-state/cache_v2/
-state/alert_cache/
-state/alerts/
-state/latest_report.md
-state/latest_snapshot.json
-state/monthly_review_*.json
+state/
 *.lock
 *.db
 *.log
