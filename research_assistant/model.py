@@ -175,7 +175,8 @@ def validate_research_output(output: dict[str, Any], packet: dict[str, Any], thr
 def _statement_markdown(statement: dict[str, Any]) -> str:
     source_ids = statement.get("source_ids") or []
     citation = f" [Sources: {', '.join(source_ids)}]" if source_ids else ""
-    return f"- **{statement['type']}:** {statement['text']}{citation}"
+    text = str(statement["text"]).replace("$", "\\$")
+    return f"- **{statement['type']}:** {text}{citation}"
 
 
 def _section(values: list[dict[str, Any]]) -> str:
@@ -214,7 +215,7 @@ def format_research_markdown(output: dict[str, Any], packet: dict[str, Any]) -> 
     parts.extend(
         [
             "\n# Suggested Action",
-            f"**{output['suggested_action']}** {output['direct_answer']}",
+            f"**{output['suggested_action']}** {str(output['direct_answer']).replace('$', '\\$')}",
             "\n## Supporting Evidence",
             _section(output["supporting_evidence"]),
             "\n## Contradicting Evidence",

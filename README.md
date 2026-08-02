@@ -40,6 +40,32 @@ replacement values are written to the existing `.env`. Saving a new scheduler
 interval is the only dashboard action that can explicitly re-register the
 existing hourly task.
 
+## Research Assistant
+
+The dashboard's `Research Assistant` page accepts single-stock, comparison,
+event, opportunity, and unusual-options questions. Each request is placed on a
+separate SQLite/WAL queue, collected from fresh provider calls, evaluated by the
+configured OpenAI model, and streamed back into the chat without blocking the
+dashboard process.
+
+The independent `USA Market Research Assistant` Windows task runs at logon and
+keeps active conversations fresh every five minutes. Meaningful-change hashing
+prevents repeated model calls when the evidence packet has not changed. The
+worker reuses the existing alert history for watchlist intelligence; immediate
+email delivery remains owned by the alert engine and remains restricted to
+Critical alerts.
+
+To install or repair only the research worker task:
+
+```powershell
+.\scripts\install_research_assistant.ps1
+```
+
+Research state, responses, and source evidence are stored in
+`state\research\research.db`. Worker health is published to
+`state\research\status.json`, and JSON Lines events are written to
+`logs\research_assistant.jsonl`.
+
 ## Data limitations
 
 Polygon/Massive and Finnhub independently validate five core price series each

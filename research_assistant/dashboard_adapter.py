@@ -38,6 +38,10 @@ def load_pending(conversation_id: str | None = None, root: Path = PROJECT_ROOT) 
     return _store(root).pending_jobs(conversation_id)
 
 
+def load_research_statistics(root: Path = PROJECT_ROOT) -> dict[str, int]:
+    return _store(root).statistics()
+
+
 def load_latest_response(conversation_id: str, root: Path = PROJECT_ROOT) -> dict[str, Any] | None:
     return _store(root).latest_response(conversation_id)
 

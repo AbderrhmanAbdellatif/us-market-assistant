@@ -6,8 +6,10 @@ import hashlib
 import json
 import logging
 import msvcrt
+import os
 import sys
 import time
+import uuid
 from contextlib import contextmanager
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -62,11 +64,21 @@ def single_instance_lock(root: Path = PROJECT_ROOT) -> Iterator[None]:
         handle.close()
 
 
-def _atomic_json(path: Path, payload: dict[str, Any]) -> None:
+def _atomic_json(path: Path, payload: dict[str, Any], attempts: int = 6) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary = path.parent / f".{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp"
     temporary.write_text(json.dumps(payload, ensure_ascii=True, indent=2, default=str), encoding="utf-8")
-    temporary.replace(path)
+    try:
+        for attempt in range(attempts):
+            try:
+                os.replace(temporary, path)
+                return
+            except PermissionError:
+                if attempt + 1 >= attempts:
+                    raise
+                time.sleep(0.05 * (2 ** attempt))
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 VOLATILE_KEYS = {
@@ -107,7 +119,7 @@ class ResearchAssistantWorker:
     def _status(self, status: str, **extra: Any) -> dict[str, Any]:
         payload = {
             "status": status,
-            "pid": __import__("os").getpid(),
+            "pid": os.getpid(),
             "updated_at_utc": utc_now(),
             "completed_jobs": self.completed,
             "failed_jobs": self.failed,
@@ -115,7 +127,14 @@ class ResearchAssistantWorker:
             "pending_jobs": len(self.store.pending_jobs()),
             **extra,
         }
-        _atomic_json(self.status_path, payload)
+        try:
+            _atomic_json(self.status_path, payload)
+        except OSError as exc:
+            # A transient Windows reader lock must not terminate the market worker.
+            self.logger.warning(
+                "research_status_write_failed",
+                extra={"event_data": {"path": str(self.status_path), "error": f"{type(exc).__name__}: {exc}"}},
+            )
         self.store.set_metadata("worker_status", status)
         return payload
 

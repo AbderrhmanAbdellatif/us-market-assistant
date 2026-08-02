@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 from streamlit.testing.v1 import AppTest
 
@@ -15,7 +18,7 @@ from research_assistant.model import (
 )
 from research_assistant.news import aggregate_news
 from research_assistant.parser import parse_research_query
-from research_assistant.service import meaningful_packet_hash
+from research_assistant.service import ResearchAssistantWorker, _atomic_json, meaningful_packet_hash
 from research_assistant.store import ResearchStore
 
 
@@ -104,6 +107,7 @@ class ResearchStoreTests(unittest.TestCase):
             )
             self.assertEqual(len(store.list_messages(conversation_id)), 2)
             self.assertEqual(store.latest_response(conversation_id)["action"], "No actionable edge.")
+            self.assertEqual(store.statistics()["responses"], 1)
 
     def test_retry_preserves_attempt_count(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -172,6 +176,45 @@ class RefreshHashTests(unittest.TestCase):
         self.assertEqual(meaningful_packet_hash(first), meaningful_packet_hash(second))
 
 
+class WorkerReliabilityTests(unittest.TestCase):
+    def test_status_file_retries_a_transient_windows_lock(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "status.json"
+            real_replace = os.replace
+            call_count = 0
+
+            def flaky_replace(source: str | Path, target: str | Path) -> None:
+                nonlocal call_count
+                call_count += 1
+                if call_count == 1:
+                    raise PermissionError("temporary reader lock")
+                real_replace(source, target)
+
+            with patch("research_assistant.service.os.replace", side_effect=flaky_replace):
+                _atomic_json(path, {"status": "Healthy"})
+
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["status"], "Healthy")
+            self.assertEqual(call_count, 2)
+
+    def test_status_file_failure_does_not_terminate_worker(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            worker = ResearchAssistantWorker.__new__(ResearchAssistantWorker)
+            worker.status_path = Path(directory) / "status.json"
+            worker.completed = 0
+            worker.failed = 0
+            worker.unchanged = 0
+            worker.logger = MagicMock()
+            worker.store = MagicMock()
+            worker.store.pending_jobs.return_value = []
+
+            with patch("research_assistant.service._atomic_json", side_effect=PermissionError("locked")):
+                payload = worker._status("Healthy", last_result="Idle")
+
+            self.assertEqual(payload["status"], "Healthy")
+            worker.logger.warning.assert_called_once()
+            worker.store.set_metadata.assert_called_once_with("worker_status", "Healthy")
+
+
 class ResearchDashboardTests(unittest.TestCase):
     def test_research_page_renders_without_exceptions(self) -> None:
         app_path = Path(__file__).resolve().parent.parent / "dashboard" / "app.py"
@@ -179,7 +222,7 @@ class ResearchDashboardTests(unittest.TestCase):
         app.radio[0].set_value("Research Assistant").run()
         self.assertEqual(list(app.exception), [])
         labels = [metric.label for metric in app.metric]
-        self.assertEqual(labels[:4], ["Research Engine", "Pending", "Completed", "Last Update"])
+        self.assertEqual(labels[:4], ["Research Engine", "Pending", "Responses", "Last Update"])
 
 
 if __name__ == "__main__":

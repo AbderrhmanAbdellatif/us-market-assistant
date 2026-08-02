@@ -231,6 +231,23 @@ class ResearchStore:
             result[key.removesuffix("_json")] = self._load(result.pop(key), default)
         return result
 
+    def update_response_markdown(self, response_id: str, markdown: str) -> None:
+        with self._connection() as connection:
+            row = connection.execute("SELECT conversation_id FROM responses WHERE id=?", (response_id,)).fetchone()
+            if row is None:
+                raise ValueError("Unknown response")
+            connection.execute("UPDATE responses SET markdown=? WHERE id=?", (markdown, response_id))
+            messages = connection.execute(
+                "SELECT id,metadata_json FROM messages WHERE conversation_id=? AND role='assistant'",
+                (row["conversation_id"],),
+            ).fetchall()
+            for message in messages:
+                metadata = self._load(message["metadata_json"], {})
+                if metadata.get("response_id") == response_id:
+                    prefix = "**Research update**\n\n" if metadata.get("background") else ""
+                    connection.execute("UPDATE messages SET content=? WHERE id=?", (prefix + markdown, message["id"]))
+                    break
+
     def enqueue_due_refreshes(self, *, refresh_seconds: int, active_minutes: int, limit: int = 2) -> int:
         now = datetime.now(timezone.utc)
         active_after = (now - timedelta(minutes=active_minutes)).isoformat()
@@ -282,6 +299,14 @@ class ResearchStore:
         query += " ORDER BY created_at_utc"
         with self._connection() as connection:
             return [dict(row) for row in connection.execute(query, params).fetchall()]
+
+    def statistics(self) -> dict[str, int]:
+        with self._connection() as connection:
+            return {
+                "conversations": int(connection.execute("SELECT COUNT(*) FROM conversations").fetchone()[0]),
+                "responses": int(connection.execute("SELECT COUNT(*) FROM responses").fetchone()[0]),
+                "failed_jobs": int(connection.execute("SELECT COUNT(*) FROM jobs WHERE status='failed'").fetchone()[0]),
+            }
 
     def set_metadata(self, key: str, value: str) -> None:
         with self._connection() as connection:

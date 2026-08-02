@@ -22,6 +22,7 @@ from research_assistant.dashboard_adapter import (
     load_latest_response as load_latest_research_response,
     load_messages as load_research_messages,
     load_pending as load_pending_research,
+    load_research_statistics,
     load_worker_status as load_research_worker_status,
     submit_question,
 )
@@ -556,10 +557,11 @@ def render_research_assistant(report: dict[str, Any]) -> None:
     worker = load_research_worker_status()
     conversations = load_research_conversations()
     pending_all = load_pending_research()
+    research_stats = load_research_statistics()
     metrics = st.columns(4)
     metrics[0].metric("Research Engine", worker.get("status") or "Data unavailable.")
     metrics[1].metric("Pending", len(pending_all))
-    metrics[2].metric("Completed", worker.get("completed_jobs", 0))
+    metrics[2].metric("Responses", research_stats.get("responses", 0))
     metrics[3].metric("Last Update", str(worker.get("updated_at_utc") or "Data unavailable.")[11:19])
 
     controls = st.columns([1, 3])

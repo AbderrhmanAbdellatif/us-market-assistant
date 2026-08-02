@@ -312,13 +312,13 @@ class LiveResearchCollector:
         results = await asyncio.gather(*(self._safe(f"{name}:earnings", call) for name, call in calls.items()))
         for name, result in zip(calls, results, strict=True):
             if not result:
-                self._source(name.title(), "earnings", status="failed", reliability="Data Unavailable")
+                self._source("Financial Modeling Prep" if name == "fmp" else "Finnhub", "earnings", status="failed", reliability="Data Unavailable")
                 output[name] = UNAVAILABLE
                 continue
             payload, meta = result
             rows = payload.get("earningsCalendar") or [] if isinstance(payload, dict) else payload if isinstance(payload, list) else []
             output[name] = [row for row in rows if str(row.get("symbol") or "").upper() in symbols][:100]
-            output["source_ids"][name] = self._source(name.title(), "earnings", metadata=meta, reliability="High Reliability")
+            output["source_ids"][name] = self._source("Financial Modeling Prep" if name == "fmp" else "Finnhub", "earnings", metadata=meta, reliability="High Reliability")
         return output
 
     async def _macro(self, client: FredClient) -> dict[str, Any]:
