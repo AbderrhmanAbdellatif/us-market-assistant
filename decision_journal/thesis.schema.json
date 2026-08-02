@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://usa-maket.local/schemas/thesis.schema.json",
+  "title": "Investment Thesis Decision Journal Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "methodology_version",
+    "timestamp_utc",
+    "ticker",
+    "recommendation",
+    "thesis",
+    "supporting_evidence",
+    "contradicting_evidence",
+    "entry_price",
+    "initial_confidence",
+    "data_reliability_score",
+    "key_risks",
+    "expected_time_horizon",
+    "invalidation_conditions",
+    "outcomes"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "methodology_version": { "type": "string", "const": "1.0.0" },
+    "timestamp_utc": { "type": "string", "format": "date-time" },
+    "ticker": { "type": "string", "pattern": "^[A-Z0-9.\\-]{1,15}$" },
+    "recommendation": {
+      "type": "string",
+      "enum": ["buy", "sell", "avoid", "no_trade"]
+    },
+    "thesis": { "type": "string", "minLength": 1 },
+    "supporting_evidence": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/evidence" }
+    },
+    "contradicting_evidence": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/evidence" }
+    },
+    "entry_price": { "$ref": "#/$defs/price" },
+    "initial_confidence": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "data_reliability_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "key_risks": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "expected_time_horizon": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trading_days", "review_date"],
+      "properties": {
+        "trading_days": { "type": "integer", "minimum": 1 },
+        "review_date": { "type": "string", "format": "date" }
+      }
+    },
+    "invalidation_conditions": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "outcomes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "performance_1d",
+        "performance_1w",
+        "performance_1m",
+        "maximum_gain",
+        "maximum_drawdown",
+        "thesis_result",
+        "attribution"
+      ],
+      "properties": {
+        "performance_1d": { "$ref": "#/$defs/nullableObservation" },
+        "performance_1w": { "$ref": "#/$defs/nullableObservation" },
+        "performance_1m": { "$ref": "#/$defs/nullableObservation" },
+        "maximum_gain": { "$ref": "#/$defs/nullableObservation" },
+        "maximum_drawdown": { "$ref": "#/$defs/nullableObservation" },
+        "thesis_result": {
+          "type": ["string", "null"],
+          "enum": ["correct", "incorrect", "mixed", "unresolved", null]
+        },
+        "attribution": { "type": ["string", "null"] }
+      }
+    }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fact", "source", "as_of_utc", "reliability"],
+      "properties": {
+        "fact": { "type": "string", "minLength": 1 },
+        "source": { "type": "string", "minLength": 1 },
+        "as_of_utc": { "type": "string", "format": "date-time" },
+        "reliability": {
+          "type": "string",
+          "enum": ["high", "medium", "low"]
+        }
+      }
+    },
+    "price": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "currency", "as_of_utc", "source"],
+      "properties": {
+        "value": { "type": "number", "exclusiveMinimum": 0 },
+        "currency": { "type": "string", "const": "USD" },
+        "as_of_utc": { "type": "string", "format": "date-time" },
+        "source": { "type": "string", "minLength": 1 }
+      }
+    },
+    "nullableObservation": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value_pct", "as_of_utc", "source"],
+          "properties": {
+            "value_pct": { "type": "number" },
+            "as_of_utc": { "type": "string", "format": "date-time" },
+            "source": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    }
+  }
+}
+

@@ -1,0 +1,87 @@
+{
+  "runtime": {
+    "python": "python"
+  },
+  "ai": {
+    "provider": "openai-responses",
+    "model": "gpt-5.6-sol",
+    "effort": "high",
+    "verbosity": "low",
+    "timeout_seconds": 1200,
+    "max_attempts": 3
+  },
+  "providers": {
+    "polygon_options_enabled": false,
+    "polygon_price_symbols": [
+      "SPY",
+      "QQQ",
+      "IWM",
+      "NVDA",
+      "SMH"
+    ],
+    "nasdaq_options_fallback_enabled": true,
+    "nasdaq_company_fallback_enabled": true,
+    "max_concurrent_price_requests": 5,
+    "verification_symbols": [
+      "SPY",
+      "QQQ",
+      "IWM",
+      "NVDA",
+      "SMH"
+    ],
+    "company_intelligence_symbols": [
+      "NVDA",
+      "AMD",
+      "AVGO",
+      "PLTR",
+      "TSLA"
+    ],
+    "fmp_quote_symbols": [
+      "SPY",
+      "NVDA"
+    ],
+    "fmp_fundamentals_symbols": [
+      "NVDA",
+      "AMD",
+      "PLTR",
+      "TSLA"
+    ],
+    "alpha_vantage_quote_symbol": "SPY",
+    "alpha_vantage_insider_symbol": "NVDA",
+    "alpha_vantage_cache_hours": 24
+  },
+  "smtp": {
+    "enabled": true,
+    "host": "smtp.gmail.com",
+    "port": 587,
+    "starttls": true,
+    "username": "sender@example.com",
+    "from_address": "sender@example.com",
+    "from_name": "US Market Assistant",
+    "to_addresses": [
+      "you@example.com"
+    ],
+    "timeout_seconds": 30,
+    "delivery_attempts": 3,
+    "secret_file": ".secrets/smtp_password.dpapi"
+  },
+  "collection": {
+    "request_timeout_seconds": 30,
+    "max_workers": 8,
+    "request_attempts": 3,
+    "price_cache_minutes": 10,
+    "options_cache_minutes": 30,
+    "news_cache_minutes": 30,
+    "company_cache_hours": 24,
+    "calendar_cache_hours": 6
+  },
+  "scheduler": {
+    "task_name": "USA Market Institutional Report",
+    "interval_minutes": 60,
+    "execution_limit_minutes": 45
+  },
+  "reporting": {
+    "actionability_threshold": 65,
+    "timezone": "Europe/Istanbul"
+  }
+}

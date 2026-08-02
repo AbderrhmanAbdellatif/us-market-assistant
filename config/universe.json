@@ -1,0 +1,15 @@
+{
+  "benchmarks": ["SPY", "QQQ", "IWM"],
+  "ai_semiconductors": ["NVDA", "AMD", "AVGO", "TSM", "ASML", "ARM", "MU", "MRVL", "SMH"],
+  "software": ["MSFT", "GOOGL", "AMZN", "META", "ORCL", "CRM", "PLTR", "NOW", "CRWD", "PANW", "DDOG", "NET", "IGV"],
+  "defense": ["LMT", "RTX", "NOC", "GD", "KTOS", "AVAV", "ITA"],
+  "robotics": ["TSLA", "ISRG", "SYM", "TER", "ROK", "BOTZ"],
+  "nuclear": ["CEG", "VST", "OKLO", "SMR", "NNE", "LEU", "CCJ", "URA"],
+  "energy": ["XOM", "CVX", "OXY", "SLB", "XLE"],
+  "crypto": ["BTC-USD", "ETH-USD", "COIN", "MSTR"],
+  "macro": ["^VIX", "DX-Y.NYB", "CL=F", "GC=F", "^TNX", "^FVX", "^IRX", "HYG", "LQD"],
+  "sector_etfs": ["SMH", "IGV", "ITA", "BOTZ", "URA", "XLE", "QQQ", "SPY", "IWM"],
+  "options_symbols": ["SPY", "QQQ", "IWM", "SMH", "NVDA", "AMD", "AVGO", "PLTR", "TSLA", "CEG", "OKLO", "XLE"],
+  "etfs": ["SPY", "QQQ", "IWM", "SMH", "IGV", "ITA", "BOTZ", "URA", "XLE", "HYG", "LQD"]
+}
+

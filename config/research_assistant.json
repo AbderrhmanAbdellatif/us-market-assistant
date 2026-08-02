@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "task_name": "USA Market Research Assistant",
+  "poll_interval_seconds": 1,
+  "background_refresh_seconds": 300,
+  "active_conversation_minutes": 120,
+  "max_symbols_per_query": 8,
+  "actionability_threshold": 65,
+  "sec_user_agent": "USA Market Desk you@example.com",
+  "model": {
+    "effort": "medium",
+    "verbosity": "low",
+    "timeout_seconds": 1200,
+    "max_attempts": 3
+  }
+}

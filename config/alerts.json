@@ -1,0 +1,22 @@
+{
+  "enabled": true,
+  "task_name": "USA Market Institutional Alerts",
+  "poll_interval_seconds": 60,
+  "quote_symbols_per_cycle": 10,
+  "technical_symbols_per_cycle": 4,
+  "company_symbols_per_cycle": 1,
+  "merge_window_seconds": 600,
+  "critical_email_enabled": true,
+  "baseline_existing_events_on_first_run": true,
+  "sec_user_agent": "USA Market Desk you@example.com",
+  "source_ttl_seconds": {
+    "quotes": 45,
+    "technical_bars": 300,
+    "news": 60,
+    "ratings": 300,
+    "earnings": 300,
+    "options_activity": 120,
+    "insider_transactions": 900,
+    "sec_submissions": 300
+  }
+}

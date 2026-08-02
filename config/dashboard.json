@@ -1,0 +1,69 @@
+{
+  "theme": "System",
+  "refresh_seconds": 30,
+  "watchlists": {
+    "AI": [
+      "NVDA",
+      "MSFT",
+      "GOOGL",
+      "AMZN",
+      "META",
+      "PLTR"
+    ],
+    "Semiconductors": [
+      "NVDA",
+      "AMD",
+      "AVGO",
+      "TSM",
+      "ASML",
+      "ARM",
+      "MU",
+      "MRVL",
+      "SMH"
+    ],
+    "Software": [
+      "MSFT",
+      "ORCL",
+      "CRM",
+      "PLTR",
+      "NOW",
+      "CRWD",
+      "PANW",
+      "DDOG",
+      "NET",
+      "IGV"
+    ],
+    "Defense": [
+      "LMT",
+      "RTX",
+      "NOC",
+      "GD",
+      "KTOS",
+      "AVAV",
+      "ITA"
+    ],
+    "Energy": [
+      "XOM",
+      "CVX",
+      "OXY",
+      "SLB",
+      "XLE"
+    ],
+    "Nuclear": [
+      "CEG",
+      "VST",
+      "OKLO",
+      "SMR",
+      "NNE",
+      "LEU",
+      "CCJ",
+      "URA"
+    ],
+    "Crypto": [
+      "BTC-USD",
+      "ETH-USD",
+      "COIN",
+      "MSTR"
+    ]
+  }
+}
