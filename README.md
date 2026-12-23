@@ -1,83 +1,101 @@
-# USA Market Institutional Trading Desk
+# US Market Assistant
 
-This Windows-native pipeline collects source-stamped market data, sends the
-validated packet to OpenAI Responses with a strict JSON schema, renders dark
-HTML and Markdown reports, records the complete JSON audit artifact, emails the
-report, and maintains the Decision Journal.
+An assistant for questions about US stocks. A language model writes the answer.
+Ordinary code then checks it: facts without a source are removed, and an answer
+that is surer than its data goes back to be written again.
 
-## Run
+> **Research only.** It reads market data and writes text. It has no broker
+> account and no code that places orders, and nothing it writes is investment
+> advice.
 
-```powershell
-.\run_hourly.ps1
+## How an answer is made
+
+```mermaid
+flowchart LR
+    Q[Question] --> C[Collect fresh data<br/>from several providers]
+    C --> P[Data packet<br/>source IDs and a reliability score]
+    P --> M[OpenAI model<br/>strict JSON schema]
+    M --> V{Checks in code}
+    V -- pass --> A[Answer with its sources]
+    V -- "fail: the errors go back, 3 attempts at most" --> M
 ```
 
-The SMTP app password is stored as a Windows DPAPI-protected value in
-`.secrets/smtp_password.dpapi`. It can only be decrypted by the Windows user
-that configured it on this machine.
+The model never decides whether its own answer is good enough. The checks are
+plain Python in [`research_assistant/model.py`](research_assistant/model.py) and
+[`trading_desk/ai.py`](trading_desk/ai.py):
 
-To rotate the SMTP app password, run `scripts\set-smtp-secret.ps1` interactively
-under the same Windows account used by the scheduled task.
+| When the answer | the code |
+|---|---|
+| states a fact without a source from the data packet | removes that statement |
+| is more confident than the reliability score of the data | refuses the answer |
+| recommends an action while the data scores below 65 | refuses it: the default is "No actionable edge." |
+| says buy or sell without two independent, freshly read providers | refuses it |
+| says buy or sell without contrary evidence and a condition that would prove it wrong | refuses it |
 
-Reports are written under `reports\YYYY\MM\DD`, and detailed execution logs are
-written as JSON Lines under `logs`.
+After three refused attempts the request fails. No unchecked answer is shown.
 
-## Dashboard
+## What is in it
 
-Start the local institutional dashboard with:
+| Part | Folder | What it does |
+|---|---|---|
+| Research assistant | `research_assistant/` | answers questions on one stock, a comparison, an event or unusual options activity |
+| Hourly report | `trading_desk/` | collects data, writes a checked report and keeps a journal of past views and what became of them |
+| Alerts | `alert_engine/` | watches prices, options and macro data; only alerts marked Critical are mailed |
+| Dashboard | `dashboard/` | Streamlit pages over the saved reports, alerts and journal |
 
-```powershell
-.\run_dashboard.ps1
-```
+An open conversation is refreshed every five minutes, but the model is called
+again only when the data has really changed: the packet is hashed without its
+timestamps and compared with the last one.
 
-Open `http://127.0.0.1:8501`. The dashboard reads the existing report archive,
-Decision Journal, and structured logs; it does not invoke collectors, the AI
-model, or email delivery. New reports are detected automatically, expensive
-archive reads are cached, and data views refresh every 30 seconds.
+Data comes from Polygon, Finnhub, Financial Modeling Prep, Alpha Vantage, FRED,
+Benzinga, NewsAPI, Yahoo, Nasdaq and the SEC. A figure that no provider gives is
+written as `Data unavailable.`
 
-Dashboard-only preferences and watchlists are stored in
-`config\dashboard.json`. Credential fields are masked and only nonblank
-replacement values are written to the existing `.env`. Saving a new scheduler
-interval is the only dashboard action that can explicitly re-register the
-existing hourly task.
+## Run it
 
-## Research Assistant
-
-The dashboard's `Research Assistant` page accepts single-stock, comparison,
-event, opportunity, and unusual-options questions. Each request is placed on a
-separate SQLite/WAL queue, collected from fresh provider calls, evaluated by the
-configured OpenAI model, and streamed back into the chat without blocking the
-dashboard process.
-
-The independent `USA Market Research Assistant` Windows task runs at logon and
-keeps active conversations fresh every five minutes. Meaningful-change hashing
-prevents repeated model calls when the evidence packet has not changed. The
-worker reuses the existing alert history for watchlist intelligence; immediate
-email delivery remains owned by the alert engine and remains restricted to
-Critical alerts.
-
-To install or repair only the research worker task:
+It runs on **Windows** with Python 3.12: it uses PowerShell, the Task Scheduler
+and Windows file locks and password protection.
 
 ```powershell
-.\scripts\install_research_assistant.ps1
+pip install -r requirements.txt
+copy .env.example .env        # then add your own API keys
+.\run_hourly.ps1              # one report
+.\run_dashboard.ps1           # http://127.0.0.1:8501
 ```
 
-Research state, responses, and source evidence are stored in
-`state\research\research.db`. Worker health is published to
-`state\research\status.json`, and JSON Lines events are written to
-`logs\research_assistant.jsonl`.
+Before the first run:
 
-## Data limitations
+- In `config\alerts.json` and `config\research_assistant.json`, put your own
+  address in `sec_user_agent`. The SEC asks automated readers to say who they are.
+- E-mail is off. To turn it on, fill in `smtp` in `config\settings.json`, set
+  `enabled` to `true`, and store the app password with
+  `scripts\set-smtp-secret.ps1`. It is encrypted for your Windows account.
+- To answer questions and watch for alerts in the background, run
+  `scripts\install_research_assistant.ps1` and `scripts\install_alert_engine.ps1`.
 
-Polygon/Massive and Finnhub independently validate five core price series each
-hour. FMP validates supported end-of-day symbols and supplies earnings,
-financial statements, and analyst estimates. Alpha Vantage performs daily SPY
-price and NVDA insider cross-checks under its 25-call daily free limit. Yahoo
-supplies broad historical-price fallback, FRED supplies macro series, Benzinga
-supplies news/calendar/ratings/options flow, and NewsAPI provides independent
-news coverage.
+The dashboard has no sign-in and its settings page can change the API keys, so
+keep it on your own computer.
 
-Nasdaq supplies low-rated options and ownership fallbacks because Polygon
-option snapshots are not included in the configured plan. FMP Basic is limited
-to 250 calls per day and has symbol- and endpoint-level restrictions, so only
-live-tested entitlements are scheduled. Dealer gamma, gamma flip, dark-pool
-activity, and verified real-time institutional flows remain `Data unavailable.`
+## Tests
+
+```powershell
+pip install pytest
+python -m pytest
+```
+
+50 tests, none of which calls a provider or the model. Three open dashboard
+pages on a saved report, and are skipped until the hourly report has run once.
+
+## Limits
+
+- Free data plans have daily limits. Dealer gamma, dark-pool activity and
+  real-time institutional flows are not available and are never estimated.
+- The source check covers the statements in the evidence lists and the sections.
+  The short direct answer at the top is free text, and only its confidence and
+  its recommendation are checked.
+- The checks do not prove that the reasoning is right.
+- Cost per answer is not measured.
+
+## Licence
+
+[MIT](LICENSE)
