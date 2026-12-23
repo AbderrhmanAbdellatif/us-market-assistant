@@ -143,6 +143,7 @@ class DashboardSettingsTests(unittest.TestCase):
             self.assertEqual(path.read_text(encoding="utf-8"), "POLYGON_API_KEY=new\nOPENAI_API_KEY=keep\n")
 
 
+@unittest.skipUnless(DashboardRepository().report_paths(), "needs a saved report: run the hourly pipeline once")
 class DashboardRuntimeTests(unittest.TestCase):
     def test_streamlit_home_renders_without_exceptions(self) -> None:
         app_path = Path(__file__).resolve().parent.parent / "dashboard" / "app.py"

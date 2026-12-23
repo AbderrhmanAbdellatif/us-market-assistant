@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 
 from streamlit.testing.v1 import AppTest
 
+from dashboard.repository import DashboardRepository
 from dashboard.settings import DEFAULT_WATCHLISTS
 from research_assistant.model import (
     SECTION_NAMES,
@@ -215,6 +216,7 @@ class WorkerReliabilityTests(unittest.TestCase):
             worker.store.set_metadata.assert_called_once_with("worker_status", "Healthy")
 
 
+@unittest.skipUnless(DashboardRepository().report_paths(), "needs a saved report: run the hourly pipeline once")
 class ResearchDashboardTests(unittest.TestCase):
     def test_research_page_renders_without_exceptions(self) -> None:
         app_path = Path(__file__).resolve().parent.parent / "dashboard" / "app.py"

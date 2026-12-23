@@ -51,7 +51,7 @@
     "alpha_vantage_cache_hours": 24
   },
   "smtp": {
-    "enabled": true,
+    "enabled": false,
     "host": "smtp.gmail.com",
     "port": 587,
     "starttls": true,
