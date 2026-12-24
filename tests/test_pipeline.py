@@ -133,7 +133,17 @@ class ValidationTests(unittest.TestCase):
         for forbidden in ("<script", "onerror", "javascript:"):
             self.assertNotIn(forbidden, result)
         self.assertIn('href="https://example.com"', result)
-        self.assertIn("<td align=\"right\">2</td>", result)
+        # Inline, because the rule ".report th {text-align:left}" of the page wins over an align attribute.
+        for cell in ("th", "td"):
+            self.assertRegex(result, rf'<{cell} style="text-align: ?right;?">')
+
+    def test_html_render_keeps_no_other_style(self) -> None:
+        result = render_html(
+            '<table><tr><td style="text-align:right;background:url(https://example.com/x);position:fixed">1</td></tr></table>',
+            {"data_reliability_score": 49, "action": "No Trade", "generated_at": "2026-08-02T00:00:00Z"},
+        )
+        self.assertNotIn("example.com/x", result)
+        self.assertNotIn("position:fixed", result)
 
     def test_html_render(self) -> None:
         result = render_html(
