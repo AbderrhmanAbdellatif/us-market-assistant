@@ -1,4 +1,6 @@
 [server]
+# The dashboard has no sign-in, so only this computer may open it.
+address = "127.0.0.1"
 headless = true
 runOnSave = false
 fileWatcherType = "none"

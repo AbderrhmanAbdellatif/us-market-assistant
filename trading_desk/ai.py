@@ -112,6 +112,9 @@ def validate_ai_output(
         errors.append("Actionable theses are prohibited because data reliability is below threshold.")
     if score < actionability_threshold and "No actionable edge." not in report:
         errors.append('Report must contain exactly "No actionable edge." below threshold.')
+    action = (output.get("executive_decision") or {}).get("action", "")
+    if score < actionability_threshold and not action.lower().startswith("no "):
+        errors.append('The executive decision must be "No actionable edge." below threshold.')
     for thesis in theses:
         confidence = thesis.get("confidence", 101)
         if confidence > score:

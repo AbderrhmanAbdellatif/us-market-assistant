@@ -453,14 +453,15 @@ class DataCollector:
         }
         return symbol, {
             "news": news,
+            # A section without data says so: a filled shell would count as a source in the reliability score.
             "insider_transactions": {
                 "trade_counts": insider_trades,
                 "share_activity": insider_shares,
                 "source": "Nasdaq insider trades",
-            },
-            "institutional_holdings": institutional,
-            "earnings": earnings,
-            "analyst_ratings": analyst,
+            } if insider_trades or insider_shares else "Data unavailable.",
+            "institutional_holdings": institutional if ownership or institutional["active_positions"] else "Data unavailable.",
+            "earnings": earnings if earnings["recent_surprises"] else "Data unavailable.",
+            "analyst_ratings": analyst if analyst["mean_rating"] or analyst["summary"] else "Data unavailable.",
             "source_metadata": source_meta,
             "errors": local_errors,
         }
@@ -566,9 +567,11 @@ class DataCollector:
             "Options Flow": "Data Unavailable",
             "Dark Pool": "Data Unavailable",
             "Insider Transactions": "Medium Reliability"
-            if len(companies) >= expected_companies * 0.8
+            if sum(isinstance(value.get("insider_transactions"), dict) for value in companies.values()) >= expected_companies * 0.8
             else "Low Reliability",
-            "Institutional Holdings": "Low Reliability" if companies else "Data Unavailable",
+            "Institutional Holdings": "Low Reliability"
+            if any(isinstance(value.get("institutional_holdings"), dict) for value in companies.values())
+            else "Data Unavailable",
             "Macro Data": "Medium Reliability"
             if all(symbol in prices for symbol in ("^VIX", "DX-Y.NYB", "CL=F", "GC=F", "^TNX"))
             else "Low Reliability",
