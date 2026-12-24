@@ -35,9 +35,10 @@ def render_html(markdown_report: str, metadata: dict[str, Any]) -> str:
         markdown.markdown(
             markdown_report,
             extensions=["tables", "fenced_code", "sane_lists"],
-            extension_configs={"tables": {"use_align_attribute": True}},
             output_format="html5",
-        )
+        ),
+        attributes={**nh3.ALLOWED_ATTRIBUTES, "th": {"style"}, "td": {"style"}},
+        filter_style_properties={"text-align"},
     )
     reliability = int(metadata["data_reliability_score"])
     action = html.escape(metadata["action"].split(".", 1)[0])
