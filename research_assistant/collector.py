@@ -65,6 +65,15 @@ def _ticker_values(row: dict[str, Any]) -> list[str]:
     return sorted(values)
 
 
+def company_source(company: Any) -> dict[str, Any] | None:
+    """Where the Nasdaq company data came from, by its oldest part. None when no part of it arrived."""
+    parts = list(company["source_metadata"].values()) if isinstance(company, dict) else []
+    if not parts:
+        return None
+    oldest = min(parts, key=lambda part: part["fetched_at_utc"])
+    return {"fetched_at_utc": oldest["fetched_at_utc"], "cache_status": oldest["cache"], "source": oldest["source"]}
+
+
 class LiveResearchCollector:
     def __init__(self, root: Path = PROJECT_ROOT, logger: Any | None = None) -> None:
         self.root = root
@@ -456,7 +465,7 @@ class LiveResearchCollector:
             for row in companies.values()
         )
         institution_count = sum(
-            isinstance(row.get("nasdaq_company"), dict) and bool(row["nasdaq_company"].get("institutional_holdings"))
+            isinstance(row.get("nasdaq_company"), dict) and isinstance(row["nasdaq_company"].get("institutional_holdings"), dict)
             for row in companies.values()
         )
         news_providers = {source for story in news for source in story.get("sources", [])}
@@ -532,8 +541,9 @@ class LiveResearchCollector:
             options = nasdaq_map.get(symbol, {}).get("options")
             if isinstance(options, dict):
                 self._source("Nasdaq", "Options Data", symbol=symbol, metadata={"fetched_at_utc": options.get("fetched_at_utc"), "cache_status": options.get("cache_status"), "source": options.get("source_url")}, reliability="Medium Reliability")
-            if isinstance(nasdaq_company, dict):
-                self._source("Nasdaq", "Company Data", symbol=symbol, reliability="Medium Reliability")
+            company_meta = company_source(nasdaq_company)
+            if company_meta:
+                self._source("Nasdaq", "Company Data", symbol=symbol, metadata=company_meta, reliability="Medium Reliability")
             primary = polygon_value[0] if polygon_value else yahoo if isinstance(yahoo, dict) else {}
             companies[symbol] = {
                 "price": primary or UNAVAILABLE,

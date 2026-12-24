@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any
 
 import markdown
+import nh3
 
 
 def _sector_tape(rows: list[dict[str, Any]]) -> str:
@@ -29,10 +30,14 @@ def _sector_tape(rows: list[dict[str, Any]]) -> str:
 
 
 def render_html(markdown_report: str, metadata: dict[str, Any]) -> str:
-    body = markdown.markdown(
-        markdown_report,
-        extensions=["tables", "fenced_code", "sane_lists"],
-        output_format="html5",
+    # The report is a model's text and can carry what a news page told it to write, so only plain formatting stays.
+    body = nh3.clean(
+        markdown.markdown(
+            markdown_report,
+            extensions=["tables", "fenced_code", "sane_lists"],
+            extension_configs={"tables": {"use_align_attribute": True}},
+            output_format="html5",
+        )
     )
     reliability = int(metadata["data_reliability_score"])
     action = html.escape(metadata["action"].split(".", 1)[0])

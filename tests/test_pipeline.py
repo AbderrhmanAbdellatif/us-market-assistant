@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
+from research_assistant import collector as research
 from trading_desk.ai import validate_ai_output
 from trading_desk.data import DataCollector
 from trading_desk.render import render_html
@@ -61,6 +64,37 @@ class OptionSummaryTests(unittest.TestCase):
         self.assertEqual(summary["dealer_gamma"], "Data unavailable.")
 
 
+class OutageTests(unittest.TestCase):
+    """When Nasdaq does not answer, its data must not count as present."""
+
+    def setUp(self) -> None:
+        settings = {"collection": {"company_cache_hours": 1, "news_cache_minutes": 1}}
+        with patch.object(DataCollector, "__init__", lambda self, *args: None):
+            collector = DataCollector()
+        collector.collection, collector.errors = settings["collection"], []
+
+        def unreachable(*args: object) -> None:
+            raise RuntimeError("no answer")
+
+        collector.get_json = unreachable
+        _, self.company = collector.collect_company("AAPL")
+
+    def test_no_section_looks_filled(self) -> None:
+        for section in ("insider_transactions", "institutional_holdings", "earnings", "analyst_ratings"):
+            self.assertEqual(self.company[section], "Data unavailable.", section)
+
+    def test_the_reliability_score_does_not_rise(self) -> None:
+        quality = research.LiveResearchCollector._quality(SimpleNamespace(sources=[]), {"AAPL": {"nasdaq_company": self.company}}, [], {}, {}, {})
+        self.assertEqual(quality["overall_score"], 0, quality["categories"])
+
+    def test_it_is_no_source_for_a_recommendation(self) -> None:
+        self.assertIsNone(research.company_source(self.company))
+        part = {"source": "https://api.nasdaq.com/x", "fetched_at_utc": "2026-08-02T00:00:00+00:00", "cache": "network"}
+        old = {**part, "fetched_at_utc": "2026-08-01T00:00:00+00:00", "cache": "stale"}
+        self.assertEqual(research.company_source({"source_metadata": {"news": part}})["cache_status"], "network")
+        self.assertEqual(research.company_source({"source_metadata": {"news": part, "insider": old}})["cache_status"], "stale")
+
+
 class ValidationTests(unittest.TestCase):
     def test_low_reliability_rejects_action(self) -> None:
         headings = [
@@ -84,6 +118,22 @@ class ValidationTests(unittest.TestCase):
         }
         packet = {"data_quality": {"overall_score": 49}, "prices": {}}
         self.assertEqual(validate_ai_output(output, packet, 65), [])
+
+    def test_low_reliability_rejects_a_trade_in_the_decision(self) -> None:
+        output = {"executive_decision": {"action": "Buy NVDA now"}, "report_markdown": "No actionable edge."}
+        packet = {"data_quality": {"overall_score": 49}, "prices": {}}
+        self.assertTrue(any("decision" in error.lower() for error in validate_ai_output(output, packet, 65)))
+        self.assertFalse(any("decision" in error.lower() for error in validate_ai_output(output, {**packet, "data_quality": {"overall_score": 80}}, 65)))
+
+    def test_html_render_keeps_out_scripts_and_foreign_link_types(self) -> None:
+        result = render_html(
+            "# Report\n\n<script>alert(1)</script><img src=x onerror=alert(2)>\n\n[open](javascript:alert(3)) [news](https://example.com)\n\n|A|B|\n|---|---:|\n|1|2|",
+            {"data_reliability_score": 49, "action": "No Trade", "generated_at": "2026-08-02T00:00:00Z"},
+        )
+        for forbidden in ("<script", "onerror", "javascript:"):
+            self.assertNotIn(forbidden, result)
+        self.assertIn('href="https://example.com"', result)
+        self.assertIn("<td align=\"right\">2</td>", result)
 
     def test_html_render(self) -> None:
         result = render_html(
