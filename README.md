@@ -32,6 +32,9 @@ plain Python in [`research_assistant/model.py`](research_assistant/model.py) and
 | says buy or sell without two independent, freshly read providers | refuses it |
 | says buy or sell without contrary evidence and a condition that would prove it wrong | refuses it |
 
+The hourly report is not checked for the first and the fourth row; these hold for
+the research assistant.
+
 After three refused attempts the request fails. No unchecked answer is shown.
 
 ## What is in it
@@ -83,7 +86,7 @@ pip install pytest
 python -m pytest
 ```
 
-50 tests, none of which calls a provider or the model. Three open dashboard
+56 tests, none of which calls a provider or the model. Three open dashboard
 pages on a saved report, and are skipped until the hourly report has run once.
 
 ## Limits
